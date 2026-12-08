@@ -3,7 +3,7 @@ import json
 import os
 
 import aiohttp
-from aiohttp import ClientSession
+from aiohttp import ClientSession, ClientTimeout
 
 from zbmath_rest2oai.get_sets import get_sets
 
@@ -13,20 +13,28 @@ URL = "https://oai-input.portal.mardi4nfdi.de/oai-backend/set/"
 
 
 async def post_item(session, data, set_name='unknown'):
-    async with session.post(URL,
-                            data=data,
-                            auth=AUTH,
-                            headers={"Content-Type": "application/json"}) as response:
-        if response.status not in [200, 409]:
-            raise Exception(f"Unexpected response with status code {response.status} for set {set_name}:"
-                            f" {await response.text()}")
-        return response
+    for attempt in range(10):
+        try:
+            async with asyncio.Semaphore(5):
+                async with session.post(URL,
+                                        data=data,
+                                        auth=AUTH,
+                                        headers={"Content-Type": "application/json"}) as response:
+                    if response.status not in [200, 409]:
+                        raise Exception(f"Unexpected response with status code {response.status} for set {set_name}:"
+                                        f" {await response.text()}")
+                    return response
+        except asyncio.exceptions.TimeoutError:
+            await asyncio.sleep(10)
+            if attempt == 9:
+                raise Exception("Timeout Error")
 
 
 async def async_write_oai(sets):
     tasks = []
 
-    async with ClientSession() as session:
+    timeout = ClientTimeout(total=60, connect=30)
+    async with ClientSession(timeout=timeout) as session:
         last_id = -1
         records = 0
         for identifier in sets.keys():

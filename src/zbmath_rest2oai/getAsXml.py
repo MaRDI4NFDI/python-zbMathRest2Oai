@@ -2,6 +2,7 @@ import re
 import sys
 
 import requests
+import time
 from dict2xml import Converter
 
 # from https://stackoverflow.com/a/22273639
@@ -122,6 +123,7 @@ def extract_year_from_source(source):
                     return book["year"]
     return None
 
+
 def get_datestamp_year(entry):
     """
     Returns the year (string) extracted from entry's 'datestamp'
@@ -138,6 +140,8 @@ def get_source_year(entry):
             return extracted_value
     else:
         return None
+
+
 def add_references_to_software(api_uri, dict_res):
     list_articles_ids_to_soft = []
     list_articles_ids_and_alter_ids_to_soft = []
@@ -187,17 +191,36 @@ def add_references_to_software(api_uri, dict_res):
             dict_res = [dict_res]
 
     return dict_res
+
+
 def final_xml2(api_source, prefix_final_xml2):
     headers = {'Accept': 'application/json'}
-    r = requests.get(api_source, headers=headers, timeout=(10, 60))
-    if r.status_code == 404:
-        json = r.json()
-        if json['status']['execution'].startswith('Entry not found!'):
-            raise EntryNotFoundException(Exception(r.text))
-    if r.status_code != 200:
+    exception = False
+    json={}
+    for attempt in range(10):
+        print(attempt)
+        try:
+            r = requests.get(api_source, headers=headers, stream=True, timeout=(10, 60))
+            if r.status_code == 404:
+                json = r.json()
+                if json['status']['execution'].startswith('Entry not found!'):
+                    raise EntryNotFoundException(Exception(r.text))
+            if r.status_code != 200:
+                time.sleep(5)
+            r.raise_for_status()
+
+            json = r.json()
+
+            exception = False
+            break
+
+        except Exception as e:
+            exception = True
+            print(f"Exception ({e}) was thrown")
+
+    if exception:
         raise Exception(f"Unexpected response with status code {r.status_code}: {r.text}")
-    
-    json = r.json()
+
     dict_math_entities = {}
     tags = {}
 
