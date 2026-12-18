@@ -8,7 +8,6 @@ from aiohttp import ClientSession, ClientTimeout
 from zbmath_rest2oai.get_sets import get_sets
 
 AUTH = aiohttp.BasicAuth(os.environ.get('OAI_BASIC_USERNAME'), os.environ.get('OAI_BASIC_PASSWORD'))
-
 URL = "https://oai-input.portal.mardi4nfdi.de/oai-backend/set/"
 
 
@@ -19,7 +18,10 @@ async def post_item(session, data, set_name='unknown'):
                 async with session.post(URL,
                                         data=data,
                                         auth=AUTH,
-                                        headers={"Content-Type": "application/json"}) as response:
+                                        headers={
+                                            "Content-Type": "application/json",
+                                            'x-api-key': os.environ.get('OAI_API_KEY')
+                                        }) as response:
                     if response.status not in [200, 409]:
                         raise Exception(f"Unexpected response with status code {response.status} for set {set_name}:"
                                         f" {await response.text()}")
